@@ -1,0 +1,2 @@
+iptables -t nat -A POSTROUTING -s {{ grounding.dnn_definition.ue_cidr }} -d {{ grounding.mec_service_cidr }} -j MASQUERADE
+iptables -A FORWARD -j ACCEPT

@@ -1,0 +1,4 @@
+iptables -t nat -D POSTROUTING -s {{ grounding.dnn_definition.ue_cidr }} -d {{ grounding.mec_service_cidr }} -j MASQUERADE || true
+ip route del {{ grounding.mec_service_cidr }} via {{ grounding.route_next_hop }} || true
+ip route del {{ grounding.upfgtp_ip }} dev upfgtp || true
+ip link set upfgtp down || true

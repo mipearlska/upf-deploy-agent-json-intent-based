@@ -1,0 +1,61 @@
+# Core dependencies
+python-dotenv
+pydantic
+typing-extensions
+
+# LangChain ecosystem
+langchain
+langchain-community
+langchain-core
+langchain-huggingface
+langchain-ollama
+langchain-openai
+langgraph
+langsmith
+langchain_qdrant
+
+# DeepAgents
+deepagents
+
+# Vector stores & embeddings
+faiss-cpu
+
+# NLP & ML
+numpy
+tiktoken
+
+# API clients
+ollama
+openai
+tavily-python
+google-genai
+
+# Web framework
+streamlit
+
+# Utilities
+huggingface-hub
+transformers
+tokenizers
+datasets
+evaluate
+accelerate
+torch
+torchvision
+ipywidgets
+jupyter
+paramiko
+kubernetes
+jinja2
+requests
+
+# Additional tools
+rank_bm25
+sentence_transformers
+langchain_mcp_adapters
+docling[vlm]
+fastembed
+fastembed-gpu
+fastmcp
+fastapi
+

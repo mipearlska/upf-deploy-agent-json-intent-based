@@ -1,0 +1,2 @@
+ip route del {{ grounding.mec_service_cidr }} dev upfgtp || true
+ip route add {{ grounding.mec_service_cidr }} via {{ grounding.mec_target_vm.ip }} || true

@@ -1,0 +1,2 @@
+sudo iptables -I FORWARD 1 -i {{ upf_interface }} -o {{ mec_interface }} -s {{ upf_subnet }} -j ACCEPT
+sudo iptables -I FORWARD 1 -i {{ mec_interface }} -o {{ upf_interface }} -d {{ upf_subnet }} -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT

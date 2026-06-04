@@ -1,0 +1,24 @@
+*.ipynb
+.ipynb_checkpoints/
+
+# VENV
+.venv/
+venv/
+
+# Claude Code artifacts
+.claude/
+CLAUDE.md
+
+# Database files
+database/
+
+# Output file
+output/
+
+# Secret
+secret.json
+.env
+
+# IDEs
+.vscode/
+.idea/

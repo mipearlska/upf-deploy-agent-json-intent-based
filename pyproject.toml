@@ -1,0 +1,9 @@
+[project]
+name = "agent-upf-deployment"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "langchain-groq>=1.1.2",
+]
