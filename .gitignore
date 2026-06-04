@@ -22,3 +22,8 @@ secret.json
 # IDEs
 .vscode/
 .idea/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
