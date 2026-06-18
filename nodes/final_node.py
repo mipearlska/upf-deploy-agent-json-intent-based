@@ -14,4 +14,5 @@ def final_node(state: AgentState) -> dict:
     #         print("======================================\n")
 
     # print("=" * 60)
+    print("✅ Sucesfully deployed UPF according to intent ✅")
     return {}

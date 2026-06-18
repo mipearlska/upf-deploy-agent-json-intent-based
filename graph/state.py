@@ -11,7 +11,6 @@ class AgentState(TypedDict):
     is_lacking_grounding_info: bool                           # True if any field cannot be found
     lacking_grounding_fields: Optional[list[str]]             # which fields are missing, or None
     plan: Optional[dict]
-    execution_attempts: int
-    last_failure: Optional[dict]            # {"phase": "wait_pod_ready", "signature": "...", "logs": "..."}
-    final_result: Optional[dict]
+    last_verification_result: Optional[dict]                  
+    last_issue_resolve: Optional[dict]            
     reasoning_trace: list[str]

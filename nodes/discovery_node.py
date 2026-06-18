@@ -52,6 +52,8 @@ async def discovery_node(state: AgentState) -> dict:
     """Single agent: calls MCP tools to gather all GroundingContext fields,
     then answers with a nested DiscoveryAnswer containing the full GroundingContext."""
 
+    print("\n🔍 🟢 DISCOVERY NODE 🟢")
+
     mcp_client = MultiServerMCPClient({
         "5g_mcp": {"url": MCP_URL_5G, "transport": "streamable_http"}
     })

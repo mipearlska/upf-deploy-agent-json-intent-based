@@ -41,6 +41,8 @@ class RequiredNetworkConfiguration(BaseModel):
 async def routing_config_node(state: AgentState) -> dict:
     """Single agent: calls MCP tools to determine necessary routing configuration at UPF and possible intermediate routers."""
 
+    print("\n🔗 🟢 ROUTING CONFIGURATION NODE 🟢")
+
     grounding = state["grounding"]
     mcp_client = MultiServerMCPClient({
         "routing_info_mcp": {"url": MCP_URL_ROUTING, "transport": "http"}
@@ -101,6 +103,7 @@ The network path from UPF to MEC VM is as follows:
 
     return {
         "plan": {
+                    **state["plan"],
                     "upf_nat_block": result["structured_response"].nat_block,
                     "upf_route_block": result["structured_response"].route_block,
                     "intermediate_router_block": result["structured_response"].intermediate_router_block,

@@ -1,6 +1,7 @@
 import asyncio
 from graph.graph import graph
 from graph.state import AgentState
+from data_schema.grounding_context import GroundingContext
 
 async def main():
     intent = {
@@ -36,16 +37,80 @@ async def main():
         "mem_limit": "2Gi",
     },
 }
+    
+    initial_verification = {
+            "pod_running_status": "",
+            "pod_error_log": "",
+            "upf_log_warning": [],
+            "upf_log_register_smf": "",
+            "n6_route_status": "",
+            "n6_failed_count": 0
+        }
+    
+    initial_plan = {
+            "upf_nat_block": "",
+            "upf_route_block": "",
+            "intermediate_router_block": "",
+            "forward_block_params": None,
+            "nat_reason": "",
+            "route_reason": "",
+            "intermediate_router_reason": "",
+            "upf_yaml_path": ""
+        }
+    
+    initial_plan = {
+            "upf_nat_block": "",
+            "upf_route_block": "",
+            "intermediate_router_block": "",
+            "forward_block_params": None,
+            "nat_reason": "",
+            "route_reason": "",
+            "intermediate_router_reason": "",
+            "upf_yaml_path": ""
+            #"upf_yaml_path": "output/upf-010203-192.168.122.50.yaml"
+        }
+    
+    initial_resolve = {
+            "is_tool_resolve_issue": "no",
+            "suggest_for_human": ""
+    }
+    
+    test_grounding = GroundingContext(
+        slice_definition={
+            "sd": "010203",
+        },
+        upf_target_vm={
+            "ip": "192.168.122.50",
+            "k8s_node_name": "upf1",
+        },
+        mec_target_vm={
+            "ip": "192.168.122.110",
+        },
+        mec_service_cidr="10.96.0.0/12"
+
+)
+
+    # initial_state: AgentState = {
+    #     "intent":                    intent,
+    #     "messages":                  [],
+    #     "grounding":                 test_grounding,
+    #     "is_lacking_grounding_info": False,
+    #     "lacking_grounding_fields":  None,
+    #     "plan":                      initial_plan,
+    #     "last_verification_result":  initial_verification,
+    #     "last_issue_resolve":        initial_resolve,
+    #     "reasoning_trace":           [],
+    # }
+
     initial_state: AgentState = {
-        "intent":                    intent,
+        "intent":                    intent_dif,
         "messages":                  [],
         "grounding":                 None,
         "is_lacking_grounding_info": False,
         "lacking_grounding_fields":  None,
-        "plan":                      None,
-        "execution_attempts":        0,
-        "last_failure":              None,
-        "final_result":              None,
+        "plan":                      initial_plan,
+        "last_verification_result":  initial_verification,
+        "last_issue_resolve":        initial_resolve,
         "reasoning_trace":           [],
     }
 

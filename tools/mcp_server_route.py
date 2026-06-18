@@ -107,8 +107,6 @@ async def routing_info(node_ip: str) -> str:
     )
     
 
-
-
 if __name__ == "__main__":
     # Ensure you run this server first
     mcp.run(transport="http", host="0.0.0.0", port=8001)
