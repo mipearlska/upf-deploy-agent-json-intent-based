@@ -172,40 +172,6 @@ spec:
               cpu: "{{ grounding.cpu_limit }}"
               memory: "{{ grounding.mem_limit }}"
 
-        - name: upf-exporter
-          image: docker.io/library/b5gc-upf-exporter:latest
-          imagePullPolicy: Never
-          env:
-            - name: UPF_UID
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.uid
-            - name: INSTANCE_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.name
-          command: ["/app/upf-exporter"]
-          args:
-            - "-upf-url"
-            - "http://{{ grounding.upf_target_vm.ip }}:9001"
-            - "-listen"
-            - ":9094"
-          ports:
-            - name: metrics
-              containerPort: 9094
-              protocol: TCP
-          volumeMounts:
-            - name: host-cgroup
-              mountPath: /host/sys/fs/cgroup
-              readOnly: true
-          resources:
-            requests:
-              cpu: "100m"
-              memory: "64Mi"
-            limits:
-              cpu: "200m"
-              memory: "128Mi"
-
       volumes:
         - name: upf-config
           configMap:
@@ -217,10 +183,6 @@ spec:
         - name: lib-modules
           hostPath:
             path: /lib/modules
-            type: Directory
-        - name: host-cgroup
-          hostPath:
-            path: /sys/fs/cgroup
             type: Directory
 
       restartPolicy: Always

@@ -1,0 +1,226 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: etri5gc
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: upf-config
+  namespace: etri5gc
+data:
+  upf.json: |
+    {
+      "plmnId": {
+        "mcc": "{{ grounding.plmn_id.mcc }}",
+        "mnc": "{{ grounding.plmn_id.mnc }}"
+      },
+      "slices": [
+        {%- for slice in [grounding.slice_definition] %}
+        {
+          "sd": "{{ slice.sd }}",
+          "sst": {{ slice.sst }}
+        }{% if not loop.last %},{% endif %}
+        {%- endfor %}
+      ],
+      "isAnchor": {{ grounding.is_anchor | lower }},
+      "dnnList": [],
+      "dnaiList": [],
+      "iflist": [
+        {
+          "ip": "{{ grounding.upf_target_vm.ip }}",
+          "mtu": 1400,
+          "name": "{{ grounding.tran_interface }}"
+        }
+      ],
+      "mesh": {
+        "registrar": "{{ grounding.mesh_registrar.ip }}",
+        "bind": "{{ grounding.upf_target_vm.ip }}",
+        "labels": {
+          "plmnId": "{{ grounding.plmn_id.mcc }}-{{ grounding.plmn_id.mnc }}",
+          "app": "upf"
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ grounding.deployment_name }}
+  namespace: etri5gc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: upf
+  template:
+    metadata:
+      labels:
+        app: upf
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/hostname: {{ grounding.upf_target_vm.k8s_node_name }}
+
+      initContainers:
+        - name: gtp5g-loader
+          image: docker.io/library/b5gc-upf-k8s:latest
+          imagePullPolicy: Never
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -e
+              echo "Loading gtp5g kernel module..."
+              modprobe gtp5g || true
+              lsmod | grep gtp5g
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: lib-modules
+              mountPath: /lib/modules
+              readOnly: true
+
+      containers:
+        - name: upf
+          image: docker.io/library/b5gc-upf-k8s:latest
+          imagePullPolicy: Never
+          env:
+            - name: LOG_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              /b5gc/upf -c /b5gc/upf.json -l /var/log/etri5gc/upf/${LOG_ID}.log -v debug
+
+          securityContext:
+            privileged: true
+            capabilities:
+              add:
+                - NET_ADMIN
+                - SYS_MODULE
+
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  - /bin/bash
+                  - -c
+                  - |
+                    set -e
+                    # Wait for upfgtp interface (created by the UPF process)
+                    for i in {1..30}; do
+                      if ip link show upfgtp &>/dev/null; then
+                        echo "upfgtp interface detected"
+                        break
+                      fi
+                      sleep 1
+                    done
+
+                    # Configure upfgtp interface (DNN-CIDR-derived)
+                    ip addr add {{ grounding.upfgtp_ip }} dev upfgtp || true
+                    ip link set upfgtp up
+
+                    # ── DYNAMIC: Routes to MEC ──
+                    {{ route_block | indent(20) }}
+
+                    # Enable forwarding
+                    sysctl -w net.ipv4.ip_forward=1
+                    sysctl -w net.ipv4.conf.all.rp_filter=0
+                    sysctl -w net.ipv4.conf.default.rp_filter=0
+                    sysctl -w net.ipv4.conf.upfgtp.rp_filter=0 || true
+
+                    # ── DYNAMIC: NAT rules ──
+                    {{ nat_block | indent(20) }}
+
+                    echo "UPF networking configured"
+
+            preStop:
+              exec:
+                command:
+                  - /bin/bash
+                  - -c
+                  - |
+                    echo "Cleaning up UPF networking..."
+                    {{ preStop_cleanup_block | indent(20) }}
+
+          ports:
+            - name: n4
+              containerPort: 8805
+              protocol: UDP
+            - name: sbi
+              containerPort: 9001
+              protocol: TCP
+
+          volumeMounts:
+            - name: upf-config
+              mountPath: /b5gc/upf.json
+              subPath: upf.json
+            - name: upf-logs
+              mountPath: /var/log/etri5gc/upf
+            - name: lib-modules
+              mountPath: /lib/modules
+              readOnly: true
+
+          resources:
+            requests:
+              cpu: "{{ grounding.cpu_request }}"
+              memory: "{{ grounding.mem_request }}"
+            limits:
+              cpu: "{{ grounding.cpu_limit }}"
+              memory: "{{ grounding.mem_limit }}"
+
+        - name: upf-exporter
+          image: docker.io/library/b5gc-upf-exporter:latest
+          imagePullPolicy: Never
+          env:
+            - name: UPF_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: INSTANCE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          command: ["/app/upf-exporter"]
+          args:
+            - "-upf-url"
+            - "http://{{ grounding.upf_target_vm.ip }}:9001"
+            - "-listen"
+            - ":9094"
+          ports:
+            - name: metrics
+              containerPort: 9094
+              protocol: TCP
+          volumeMounts:
+            - name: host-cgroup
+              mountPath: /host/sys/fs/cgroup
+              readOnly: true
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+
+      volumes:
+        - name: upf-config
+          configMap:
+            name: upf-config
+        - name: upf-logs
+          hostPath:
+            path: /home/upf1/logs
+            type: DirectoryOrCreate
+        - name: lib-modules
+          hostPath:
+            path: /lib/modules
+            type: Directory
+        - name: host-cgroup
+          hostPath:
+            path: /sys/fs/cgroup
+            type: Directory
+
+      restartPolicy: Always

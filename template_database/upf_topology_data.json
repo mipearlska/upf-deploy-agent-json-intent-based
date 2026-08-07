@@ -1,0 +1,48 @@
+//Thís file list topology path info from UPF to MEC, and UPF to Gateway function
+
+
+{
+  "<machine1_ip>-><machine2_ip>": [
+    {
+      "src_ip": "<machine1_ip>",
+      "l3_network": "<l3_network_subnet_between_2_directly_connected_machines>",
+      "next_hop": {"is_router": false, "ip_list": ["<machine2_ip>"]}
+    }
+  ],
+  //example of a path_between two machines_that are_directly_connected
+  "192.168.122.50->192.168.122.110": [
+    {
+      "src_ip": "192.168.122.50",
+      "l3_network": "192.168.122.0/24",
+      "next_hop": {"is_router": false, "ip_list": ["192.168.122.110"]}
+    }
+  ],
+
+
+
+  "<machine1_ip>-><machine2_ip>": [
+    {
+      "src_ip": "<machine1_ip>",
+      "l3_network": "<l3_network_subnet_between_machine1_and_router_ip1>",
+      "next_hop": {"is_router": true, "ip_list": ["<router_ip1>", "<router_ip2>"]}
+    },
+    {
+      "src_ip": "<router_ip2>",
+      "l3_network": "<l3_network_subnet_between_router_ip2_and_machine2>",
+      "next_hop": {"is_router": false, "ip_list": ["<machine2_ip>"]}
+    }
+  ],
+  //example of a_path_between two machines_that are_not_directly_connected, an intermediate router ís placed between them
+  "192.168.122.50->10.42.0.163": [
+    {
+      "src_ip": "192.168.122.50",
+      "l3_network": "192.168.122.0/24",
+      "next_hop": {"is_router": true, "ip_list": ["192.168.122.1", "10.42.0.1"]}
+    },
+    {
+      "src_ip": "10.42.0.1",
+      "l3_network": "10.42.0.0/24",
+      "next_hop": {"is_router": false, "ip_list": ["10.42.0.163"]}
+    }
+  ]
+}

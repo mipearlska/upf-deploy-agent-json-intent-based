@@ -1,0 +1,6 @@
+LANGSMITH_API_KEY=optional_only_if_you_want_to_use_langsmith_to_trace_agent_execution
+LANGSMITH_TRACING=true
+LANGSMITH_ENDPOINT="https://api.smith.langchain.com"
+
+OPENAI_BASE_URL= "http://<llm_host_machine_ip>:<llm_running_port>/v1"
+OPENAI_API_KEY = your_unsloth_studio_api_key (run Unsloth Studio UI, setup one in Settings->API, and copy the API key here)

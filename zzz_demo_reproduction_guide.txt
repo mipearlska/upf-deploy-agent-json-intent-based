@@ -1,0 +1,132 @@
+0. Prepare a single computer machine as the main machine to:
+- Deploy the ETRI5GC network functions (all except UPF)
+- Act as gateway for 2 separate local networks, 1st one is local network of all VM created at this machine. 2nd one is wifi network hotspot hosted by this machine.
+
+
+1. Setup the ETRI5GC testbed (all network function EXCEPT UPF) ON the main computer machine above. For the sake of simple result reproduction, Deploy all of these network functions as bare-metal processes (no containerization). Please follow the guideline oo the etri5gc repo for network function deployment.
+
+Some IMPORTANT Changes needs to be made to the configuration file in etrib5gc/config folders
+- In pran.json file: ngapBinds should be the reachable IP of the Gateway function. 
+For example: if Gateway IP is 192.168.1.2 then "ngapBinds":["192.168.1.2"],
+- In nsm.json file: add a new datanetwork(DN) (represent for the K8s cluster at the MEC node)
+For example: If DN name is "dn1", IP subnet for UE of this DN is "10.101.0.0/16", number of allocatable IP Pools is "50", and the DNS server IP is "10.96.0.10" (the DNS server IP of the MEC K8s cluster), then the DN definition is
+{
+	"name": "your-DN-name",
+	"cidr": "10.101.0.0/16",
+	"numIpPools": 50,
+	"dns": {
+		"v4": "10.96.0.10"
+	}
+}
+Then add this new DN name to the pre-defined slice SD 010203:
+"slices": [
+	{
+		"id":{
+			"sd":"010203",
+			"sst":1
+		},
+		"dataNetworks":["internet", "dn1"]
+	},
+	{
+		"id":{
+			"sd":"543210",
+			"sst":1
+		},
+		"dataNetworks":["internet"]
+	}
+],
+- In uegen.json: add your defined DN's name in the nsm.json file to the dnnList of the slice SD 010203
+"slices": [{
+	"id" : {
+		"sst" : 1,
+		"sd": "010203"
+	},
+	"dnnList": ["internet", "dn1"]
+},{
+	"id": {
+		"sst" : 1,
+		"sd": "543210"
+	},
+	"dnnList": ["internet"]
+}]
+
+2. Prepare a single virtual machine for UPF deployment:
+- VM must be created at the main computer machine.
+- Install a 1 single node Kubernetes cluster in this VM (for reproduction simplicity). Enable pod deployment on this VM (removing the master node taint). This VM will act as both master and worker node.
+- Install GTP5G on this machine.
+- Load the UPF container image to the container runtime of this VM.
+
+
+3.1 Prepare a virtual machine for MEC K8s service deployment for the MEC-UPF same L3 network case:
+- VM must be created at the main computer machine.
+- Install a 1 single node Kubernetes cluster in this VM (for reproduction simplicity). Enable pod deployment on this VM (removing the master node taint). This VM will act as both master and worker node. (Default Service CIDR of K8s cluster is 10.96.0.0/12)
+- Load the Object detection image to the container runtime of this VM
+- Deploy the service using the provided yaml file.
+
+
+3.2 Prepare a single separate computer machine for MEC K8s service deployment for the MEC-UPF different L3 networks case:
+- This machine join the wifi hotspot hosted by the main computer machine.
+- Install a 1 single node Kubernetes cluster in this VM (for reproduction simplicity). Enable pod deployment on this VM (removing the master node taint). This VM will act as both master and worker node. (Default Service CIDR of K8s cluster is 10.96.0.0/12)
+- Load the Object detection image to the container runtime of this VM
+- Deploy the service using the provided yaml file.
+- Kubectl port-forward service to this machine IP obtained from the wifi hotspot (To simply differentiate from the 3.1 case)
+
+
+4. Deploy the LLM model
+- Can be on the main machine OR a different machine with enough RAM and GPU power to run the model
+- Install Unsloth Studio then run it
+- From Unsloth Studio interface, start a normal chat with model "Qwen3.6-35B-A3B. This will trigger model download to the machine (It is possible to try another model, but it might affect the result, need to self-check)
+- Quit Unsloth Studio, run the LLM model in terminal using llama.cpp (which is installed as part of Unsloth Studio). Need to locate the llama.cpp in your machine. Normally, it is installed at the part like the example command below (please replace the path ".cache/huggingface/hub.....Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf" to the path where the GGUF of your LLM model is downloaded at your machine)
+
+.unsloth/llama.cpp/llama-server \           
+  -m .cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-GGUF/snapshots/9280dd353ab587157920d5bd391ada414d84e552/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf \
+  --host 0.0.0.0 \
+  --port 8888 \
+  -c 200000 \
+  --temp 0.0 \
+  --presence-penalty 0.0 \
+  --parallel 1 \
+  --flash-attn on \
+  -ngl -1 \
+  --jinja \
+  --reasoning off
+
+
+- This command host the LLM model on the machine default IP at port 8888, context length 200000, model temperature = 0 as network task require precision, no need much model creativity, and model reasoning ability is switchted to OFF for fast and quick response.
+
+5. Edit .env_template, template_secret.json and the files in template_database folder then rename these to .env, secret.json and database: 
+Please follow the guidance inside each template files. What are these files? In short:
+- .env_template: Define your local LLM model IP and API key
+- template_secret.json: Provide the lists of SSH credentials of all machines that the tools defined in MCP servers need to connect to, including: UPF VM, MEC VM, intermediate router VM/machine (please provide both IPs of the intermediate router), VM/machine that hosts the gateway function
+- template_database: simple local database file that store UPF IP, MEC IP, topology path information from UPF_VM to Gateway function and from UPF_VM to MEC_VM (both 3.1 and 3.2 cases)
+
+6. Edit the Path values in all 3 MCP servers in "tools" folder, and in nodes/apply_node.py
+- mcp_server_5g.py: gateway_path (gateway.json file from ETRI5GC testbed), nsm_path (nsm.json file from ETRI5GC testbed), upf_data_path (upf_ip_data.json in "database" folder),  mec_data_path (mec_data.json in "database" folder, secret_path (secret.json file), topology_path (upf_topology_data.json in "database" folder)
+- mcp_server_fix.py: core_ip (VM that host ETRI5GC network function), secret_path (secret.json file). IMPORTANT: need to edit the ssh.exec_command according to your ETRI5GC setup. The logic of this verify_smf_availability tool is check if the gateway.log file of the Gateway network function exist or not. If no, answer the tool_call that Gateway Function is not running. If yes, remove any existing smf.log, then redeploy SMF. 
+- mcp_server_route.py: secret_path (secret.json file), replace the ip in all lines "if node_ip == "X.X.X.X":"" with your MEC VM IPs
+- remote_path: this is the path in the UPF VM where the UPF yaml file is copied to the UPF VM by the agent. In current code, the UPF VM is supposed to have the /home directory. Please modify according to your preferences.
+
+7. Edit the MCP server URL in nodes/discovery_node.py (MCP_URL_5G), nodes/routing_config_node.py (MCP_URL_ROUTING), nodes/fault_resolver_node.py (MCP_URL_FIX)if needed:
+- IN the current code, the MCP servers are deployed on the same machine with the Agents, therefore the URL are 127.0.0.1. If you deploy the MCP servers at different machines, please modify the URLs accordingly
+- The MCP server's running port are defined in each mcp_server.py in "tools" folder. Please modify if needed (Find the line mcp.run(transport="http", host="0.0.0.0", port=8002), if port is not defined, the default port 8000 is used.)
+
+8. Verify all tools in MCP servers can work properly with your setup:
+- For example, in mcp_server_fix, gtp5g tool should be modified to access the gtp5g installation files at your UPF VM, smf tool should be modified to access the corresponding log and smf running bin files....
+- For example, in mcp_server_5g, mec_vm_info tool should be verified to sucessfully execute the corresponding kubectl command defined in this tool. These commands are for checking the service is ClusterIP or NodePort service, to answer the correct service subnet
+- MOST of TOOLS are ssh command execution, so you must verify the command can work on your specific testbed setup before running the demo.
+
+9. How to run:
+- Run all the MCP servers first: python tools/mcp_server_<server_name>.py
+- Run the UPF deployment agentic system: python main.py
+
+*Notes: In the main.py file, intent variable defines the intent for case 3.1 same_L3_network between UPF and MEC, intent_dif defines the intent for case 3.2 diffrent_L3_network between UPF and MEC. upf1, mec1, mec2 are the IDs of the UPF VM and MEC VMs. MUST use the same ID in database/mec_data.json and database/upf_ip_data.json. upf1 and mec1 are for case 3.1, hence they should be on the same L3 network. upf1 and mec2 are for the case 3.2, hence they should be on different network connecting to the intermediate router between them.
+
+10. How to test 2 different N6 network topology scenarios:
+- Case 3.1: use intent variable in the "intent" field of the initial_state 
+- Case 3.2: use intent_dif variable in the "intent" field of the initial_state 
+
+11. How to test different deployment issue:
+- Case 1: gtp5g unavailable: Disable and uninstall gtp5g from the UPF VM
+- Case 2: SMF down: just kill the SMF process of your ETRI5GC testbed
+- Case 3: Gateway down: Simply do NOT run the ETRIC5GC testbed and run the UPF deployment agentic system directly. In this case, there is no Gateway to connect
+- Case 4: Agent fails to configure N6 network for Case 3.2. In the current code, there is no code to apply the iptable FORWARD rule between 2 network interface of the intermediate router as specified in jinja_templates/snippet/intermediate_router_forward_block.sh.j2. Hence, the agent always fail to configure the N6 path. It will trigger 2 times N6 configuration failure and redirect to Human for resolving the problem.
