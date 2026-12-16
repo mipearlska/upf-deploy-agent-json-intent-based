@@ -102,20 +102,33 @@ async def verification_node(state: AgentState) -> dict:
         else:
             service_url = f"http://{mec_vm_ip}:30080"
 
-        command_check_route_to_service = f"curl --max-time 2 {service_url}/health"
-        print("- Now Getting N6 curl result")
+        #Only check the N6 data path when the UPF has no recent warning or has registered to the 5GC SMF
+        if not filtered_upf_log or upf_log_register_smf != "":
+            ssh.exec_command("bash ueransimtest.sh")  # prepared autorun script that starts the local UERANSIM UE and gNB on the UPF VM
 
-        stdin, stdout, stderr = ssh.exec_command(command_check_route_to_service)
+            print("- Now Getting UE registration info")
+            command_get_ue_registration_info = "cat ue.log | grep -E '\\[info\\] PDU Session establishment is sucessful|\\[info\\] Connection setup for PDU session'"
+            stdin, stdout, stderr = ssh.exec_command(command_get_ue_registration_info)
+            ue_registration_info = stdout.read().decode().strip()
+            print(ue_registration_info)
 
-        route_status = stdout.read().decode().strip()
+            command_check_route_to_service = f"curl --interface uesimtun0 --max-time 2 {service_url}/health"
+            print("- Now Getting N6 curl result")
 
-        if "healthy" in route_status:
-            n6_route_status = "Success"
+            stdin, stdout, stderr = ssh.exec_command(command_check_route_to_service)
+
+            route_status = stdout.read().decode().strip()
+
+            if "healthy" in route_status:
+                n6_route_status = "Success"
+            else:
+                traceroute_command = f"traceroute -i uesimtun0 {mec_vm_ip}"
+                stdin, stdout, stderr = ssh.exec_command(traceroute_command)
+
+                n6_route_status = stdout.read().decode('utf-8')
         else:
-            traceroute_command = f"traceroute {mec_vm_ip}"
-            stdin, stdout, stderr = ssh.exec_command(traceroute_command)
+            n6_route_status = "None, UPF failed to register to 5GC. Check the registration issue first"
 
-            n6_route_status = stdout.read().decode('utf-8')
 
     ssh.close()
 
