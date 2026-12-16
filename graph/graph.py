@@ -72,7 +72,7 @@ builder.add_conditional_edges(
         "human_approval": "human_approval",
     },
 )
-builder.add_edge("human_approval", "verification")
+builder.add_edge("human_approval", "apply")
 builder.add_edge("final",     END)
 
 graph = builder.compile()
